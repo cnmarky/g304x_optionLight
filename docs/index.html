@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light" data-color="purple">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>G304X OptionLight — 罗技 G304 X LIGHTSPEED 轻量原生客户端</title>
+  <meta name="description" content="专为罗技 G304 X LIGHTSPEED 打造的轻量级 Windows 原生客户端，无需安装 G HUB，支持可视化按键映射、板载硬件宏、HERO 25K DPI、电量监控与 5 色动态主题。" />
+  <link rel="icon" type="image/png" href="assets/icon.png" />
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --text: #111827;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --accent: #7c64cc;
+      --accent-soft: rgba(124, 100, 204, 0.12);
+      --accent-glow: rgba(124, 100, 204, 0.22);
+      --green: #22c55e;
+      --shadow: 0 8px 30px rgba(0, 0, 0, 0.05);
+    }
+    [data-theme="dark"] {
+      --bg: #0f1117;
+      --card: #171a23;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --border: #262b38;
+      --shadow: 0 12px 36px rgba(0, 0, 0, 0.35);
+    }
+    [data-color="black"] { --accent: #374151; --accent-soft: rgba(55,65,81,.12); --accent-glow: rgba(107,114,128,.2); }
+    [data-theme="dark"][data-color="black"] { --accent: #9ca3af; --accent-soft: rgba(156,163,175,.15); --accent-glow: rgba(156,163,175,.2); }
+    [data-color="white"] { --accent: #0d9488; --accent-soft: rgba(13,148,136,.12); --accent-glow: rgba(13,148,136,.22); }
+    [data-theme="dark"][data-color="white"] { --accent: #2dd4bf; --accent-soft: rgba(45,212,191,.14); --accent-glow: rgba(45,212,191,.22); }
+    [data-color="purple"] { --accent: #7c64cc; --accent-soft: rgba(124,100,204,.12); --accent-glow: rgba(185,172,227,.30); }
+    [data-theme="dark"][data-color="purple"] { --accent: #b9ace3; --accent-soft: rgba(185,172,227,.15); --accent-glow: rgba(185,172,227,.24); }
+    [data-color="mint"] { --accent: #0e9eb0; --accent-soft: rgba(14,158,176,.12); --accent-glow: rgba(89,211,220,.30); }
+    [data-theme="dark"][data-color="mint"] { --accent: #59d3dc; --accent-soft: rgba(89,211,220,.15); --accent-glow: rgba(89,211,220,.24); }
+    [data-color="pink"] { --accent: #d66868; --accent-soft: rgba(214,104,104,.12); --accent-glow: rgba(235,170,169,.32); }
+    [data-theme="dark"][data-color="pink"] { --accent: #ebaaa9; --accent-soft: rgba(235,170,169,.16); --accent-glow: rgba(235,170,169,.24); }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      transition: background .25s ease, color .25s ease;
+    }
+    a { color: inherit; text-decoration: none; }
+    .container { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+
+    /* Nav */
+    header {
+      position: sticky; top: 0; z-index: 20;
+      backdrop-filter: blur(14px);
+      background: color-mix(in srgb, var(--bg) 82%, transparent);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav {
+      display: flex; align-items: center; justify-content: space-between;
+      height: 68px; gap: 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; letter-spacing: -.01em; }
+    .brand img { width: 28px; height: 28px; border-radius: 7px; }
+    .nav-right { display: flex; align-items: center; gap: 10px; }
+    .icon-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      height: 36px; padding: 0 12px; border-radius: 9px;
+      border: 1px solid var(--border); background: var(--card); color: var(--text);
+      font-size: 13px; font-weight: 500; cursor: pointer; transition: all .18s ease;
+    }
+    .icon-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* Hero */
+    .hero {
+      padding: 64px 0 48px;
+      display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 48px; align-items: center;
+    }
+    .pill {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 5px 12px; border-radius: 999px;
+      background: var(--accent-soft); color: var(--accent);
+      font-size: 12px; font-weight: 600; margin-bottom: 18px;
+    }
+    .hero h1 { font-size: clamp(32px, 4.4vw, 48px); line-height: 1.15; letter-spacing: -.025em; margin-bottom: 16px; }
+    .hero h1 span { color: var(--accent); transition: color .25s ease; }
+    .hero p { font-size: 16px; color: var(--muted); max-width: 520px; margin-bottom: 28px; }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 28px; }
+    .btn-primary {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 12px 22px; border-radius: 11px;
+      background: var(--accent); color: #fff; font-weight: 600; font-size: 15px;
+      box-shadow: 0 8px 22px var(--accent-glow);
+      transition: transform .15s ease, opacity .15s ease, background .25s ease;
+    }
+    [data-theme="dark"][data-color="black"] .btn-primary,
+    [data-theme="dark"][data-color="white"] .btn-primary,
+    [data-theme="dark"][data-color="purple"] .btn-primary,
+    [data-theme="dark"][data-color="mint"] .btn-primary,
+    [data-theme="dark"][data-color="pink"] .btn-primary { color: #0f1117; }
+    .btn-primary:hover { transform: translateY(-1px); opacity: .94; }
+    .btn-secondary {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 12px 20px; border-radius: 11px;
+      background: var(--card); border: 1px solid var(--border); color: var(--text);
+      font-weight: 600; font-size: 15px; transition: border-color .18s ease;
+    }
+    .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+
+    .meta-chips { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--muted); }
+    .meta-chips span { display: inline-flex; align-items: center; gap: 6px; }
+    .dot-green { width: 8px; height: 8px; border-radius: 999px; background: var(--green); }
+
+    /* Interactive Mouse Showcase */
+    .stage-card {
+      position: relative;
+      background: var(--card); border: 1px solid var(--border); border-radius: 22px;
+      padding: 28px 24px 22px; box-shadow: var(--shadow);
+      display: flex; flex-direction: column; align-items: center; overflow: hidden;
+    }
+    .stage-glow {
+      position: absolute; width: 320px; height: 320px; border-radius: 50%;
+      top: 50%; left: 50%; transform: translate(-50%, -52%);
+      background: radial-gradient(circle, var(--accent-glow) 0%, transparent 70%);
+      pointer-events: none; transition: background .3s ease;
+    }
+    .mouse-img {
+      position: relative; z-index: 1;
+      height: 310px; width: auto; object-fit: contain;
+      filter: drop-shadow(0 16px 26px rgba(0,0,0,.16));
+      transition: transform .25s ease;
+    }
+    .mouse-img:hover { transform: translateY(-4px) scale(1.02); }
+    .swatch-bar {
+      position: relative; z-index: 2;
+      margin-top: 18px; display: flex; align-items: center; gap: 10px;
+      padding: 7px 14px; border-radius: 999px;
+      background: var(--bg); border: 1px solid var(--border);
+    }
+    .swatch {
+      width: 20px; height: 20px; border-radius: 999px; cursor: pointer;
+      border: 2px solid rgba(0,0,0,.15); transition: transform .15s ease, box-shadow .15s ease;
+    }
+    .swatch:hover { transform: scale(1.12); }
+    .swatch.active { border-color: #fff; box-shadow: 0 0 0 2px var(--accent); transform: scale(1.1); }
+    .color-caption { font-size: 12px; color: var(--muted); margin-top: 8px; position: relative; z-index: 2; }
+
+    /* Features */
+    section { padding: 40px 0; }
+    .section-title { font-size: 24px; font-weight: 700; margin-bottom: 8px; letter-spacing: -.015em; }
+    .section-sub { font-size: 14px; color: var(--muted); margin-bottom: 24px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+      padding: 20px; box-shadow: var(--shadow); transition: border-color .2s ease;
+    }
+    .card:hover { border-color: var(--accent); }
+    .card-icon {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: var(--accent-soft); color: var(--accent);
+      display: inline-flex; align-items: center; justify-content: center; margin-bottom: 12px;
+    }
+    .card h3 { font-size: 16px; margin-bottom: 6px; }
+    .card p { font-size: 13.5px; color: var(--muted); }
+
+    /* Table */
+    .table-wrap {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+      overflow: hidden; box-shadow: var(--shadow);
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { padding: 13px 18px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { background: var(--bg); font-weight: 600; font-size: 13px; color: var(--muted); }
+    tr:last-child td { border-bottom: none; }
+    .hl { color: var(--accent); font-weight: 600; }
+
+    /* Code */
+    pre {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 18px 20px; overflow-x: auto; font-size: 13px; line-height: 1.7;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      color: var(--text); box-shadow: var(--shadow);
+    }
+    .comment { color: var(--muted); }
+
+    footer {
+      padding: 36px 0 48px; text-align: center; font-size: 13px; color: var(--muted);
+      border-top: 1px solid var(--border); margin-top: 32px;
+    }
+    footer a { color: var(--accent); }
+
+    @media (max-width: 860px) {
+      .hero { grid-template-columns: 1fr; padding-top: 36px; gap: 32px; }
+      .grid-3 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a class="brand" href="#">
+        <img src="assets/icon.png" alt="G304X OptionLight" />
+        <span>G304X OptionLight</span>
+      </a>
+      <div class="nav-right">
+        <button class="icon-btn" id="themeBtn" aria-label="切换深色模式">深色模式</button>
+        <a class="icon-btn" href="https://github.com/cnmarky/g304x_optionLight" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div>
+        <div class="pill">v1.0.0 · 专为罗技 G304 X LIGHTSPEED 打造</div>
+        <h1>告别臃肿 G HUB，<br/><span>轻量直控</span>你的 G304 X</h1>
+        <p>
+          基于 Go + MyGo 原生 GPU 渲染，直连 HID++ 4.2 协议。支持可视化按键引导线映射、24 步板载硬件宏录制、HERO 25K DPI、有线/无线双模电量监控与 5 色动态主题。
+        </p>
+        <div class="cta-row">
+          <a class="btn-primary" href="https://github.com/cnmarky/g304x_optionLight/releases/download/v1.0.0/G304X_optionLight.exe">
+            下载 Windows 版 (v1.0.0)
+          </a>
+          <a class="btn-secondary" href="https://github.com/cnmarky/g304x_optionLight/releases/tag/v1.0.0" target="_blank" rel="noopener">
+            查看更新日志
+          </a>
+        </div>
+        <div class="meta-chips">
+          <span><i class="dot-green"></i>免安装单文件 EXE</span>
+          <span>USB-C + LIGHTSPEED 双模</span>
+          <span>支持 Windows 10 / 11</span>
+        </div>
+      </div>
+
+      <div class="stage-card">
+        <div class="stage-glow"></div>
+        <img id="mouseImg" class="mouse-img" src="assets/purple.webp" alt="Logitech G304 X LIGHTSPEED" />
+        <div class="swatch-bar" role="radiogroup" aria-label="选择鼠标配色">
+          <button class="swatch" data-id="black" data-name="黑色 · 910-007667" style="background:#22262E" title="黑色"></button>
+          <button class="swatch" data-id="white" data-name="白色 · 910-007688" style="background:#E8ECF0" title="白色"></button>
+          <button class="swatch active" data-id="purple" data-name="紫色 · 910-007690" style="background:#b9ace3" title="紫色"></button>
+          <button class="swatch" data-id="mint" data-name="薄荷绿 · 910-007691" style="background:#59d3dc" title="薄荷绿"></button>
+          <button class="swatch" data-id="pink" data-name="粉色 · 910-007689" style="background:#ebaaa9" title="粉色"></button>
+        </div>
+        <div id="colorCaption" class="color-caption">点击圆点体验 5 色机身 & 动态主题色联动 · 紫色 · 910-007690</div>
+      </div>
+    </section>
+
+    <section>
+      <h2 class="section-title">核心功能</h2>
+      <p class="section-sub">所有按键、宏、DPI、回报率与休眠配置均写入鼠标板载内存，关闭软件或更换电脑依然生效。</p>
+      <div class="grid-3">
+        <div class="card">
+          <div class="card-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.586 12.586 19 19"/><path d="M3.688 3.037a.497.497 0 0 0-.651.651l6.5 15.999a.501.501 0 0 0 .947-.062l1.569-6.083a2 2 0 0 1 1.448-1.479l6.124-1.579a.5.5 0 0 0 .063-.947z"/></svg>
+          </div>
+          <h3>可视化按键画布</h3>
+          <p>直观呈现 G304 X 实体按键与引导线，点击前进键、后退键、中键或 DPI 键弹出侧边抽屉快速自定义。</p>
+        </div>
+        <div class="card">
+          <div class="card-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="M7 16h10"/><path d="M6 8h.01"/><path d="M10 8h.01"/><path d="M14 8h.01"/><path d="M18 8h.01"/></svg>
+          </div>
+          <h3>连续按键板载宏</h3>
+          <p>支持单键、组合键以及最多 24 步连续序列（含小键盘与回车），编码为 HID++ 0x8100 硬件宏写入独立宏扇区。</p>
+        </div>
+        <div class="card">
+          <div class="card-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>
+          </div>
+          <h3>HERO 25K 全面掌控</h3>
+          <p>5 档 DPI（100–25,600 步进 50）、独立 X/Y 轴 DPI、有线/无线独立回报率（125–1000 Hz）与即时切换。</p>
+        </div>
+        <div class="card">
+          <div class="card-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7h1a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-2"/><path d="M6 7H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h1"/><path d="m11 7-3 5h4l-3 5"/><line x1="22" x2="22" y1="11" y2="13"/></svg>
+          </div>
+          <h3>双模电量 & 休眠</h3>
+          <p>通过 UnifiedBattery v5 精确读取电量与充电状态，结合 290 mAh 规格估算剩余续航，支持板载休眠计时器。</p>
+        </div>
+        <div class="card">
+          <div class="card-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          </div>
+          <h3>5 色动态主题 & 深色模式</h3>
+          <p>内置黑/白/紫/薄荷绿/粉 5 色透明图，切换配色时整套 UI 主题色同步联动，支持跟随系统、浅色与深色模式。</p>
+        </div>
+        <div class="card">
+          <div class="card-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></svg>
+          </div>
+          <h3>系统托盘 & 命令行</h3>
+          <p>关闭窗口最小化到托盘常驻监控，支持一键开机静默自启（--tray），同时提供完整 CLI 脚本接口。</p>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2 class="section-title">为什么选择 G304X OptionLight？</h2>
+      <p class="section-sub">针对 G304 X LIGHTSPEED 全新 HID++ 4.2 协议深度适配。</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>维度</th>
+              <th>Logitech G HUB</th>
+              <th>旧版 g304ctl</th>
+              <th>G304X OptionLight</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>G304 X 协议适配</td>
+              <td>支持</td>
+              <td>不支持（旧协议）</td>
+              <td class="hl">完整适配 HID++ 4.2 / Format 7</td>
+            </tr>
+            <tr>
+              <td>安装包体积 / 依赖</td>
+              <td>&gt; 500 MB + 后台服务</td>
+              <td>单文件</td>
+              <td class="hl">单文件 13 MB，零依赖绿色运行</td>
+            </tr>
+            <tr>
+              <td>按键映射 & 硬件宏</td>
+              <td>支持</td>
+              <td>不支持</td>
+              <td class="hl">可视化映射 + 24 步板载宏</td>
+            </tr>
+            <tr>
+              <td>双模自动识别</td>
+              <td>支持</td>
+              <td>仅接收器</td>
+              <td class="hl">USB-C (0xC0A7) + LIGHTSPEED (0xC547)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section>
+      <h2 class="section-title">命令行快速上手</h2>
+      <p class="section-sub">除图形界面外，也支持终端脚本自动化控制：</p>
+      <pre><span class="comment"># 查看设备状态、电量、DPI、回报率与按键映射</span>
+.\G304X_optionLight.exe status
+
+<span class="comment"># 设置 5 档 DPI 并写入板载内存</span>
+.\G304X_optionLight.exe dpi 800 1200 1600 2400 3200
+
+<span class="comment"># 立即切换第 3 档 / 设置有线与无线回报率 / 绑定侧键快捷键</span>
+.\G304X_optionLight.exe slot 3
+.\G304X_optionLight.exe rate 1000 1000
+.\G304X_optionLight.exe button 4 ctrl+c</pre>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      G304X OptionLight · Open Source on <a href="https://github.com/cnmarky/g304x_optionLight" target="_blank" rel="noopener">GitHub</a> · Built with Go &amp; MyGo
+    </div>
+  </footer>
+
+  <script>
+    const root = document.documentElement;
+    const img = document.getElementById('mouseImg');
+    const caption = document.getElementById('colorCaption');
+    const swatches = document.querySelectorAll('.swatch');
+    const themeBtn = document.getElementById('themeBtn');
+
+    swatches.forEach(btn => {
+      btn.addEventListener('click', () => {
+        swatches.forEach(s => s.classList.remove('active'));
+        btn.classList.add('active');
+        const id = btn.dataset.id;
+        root.setAttribute('data-color', id);
+        img.src = `assets/${id}.webp`;
+        caption.textContent = `点击圆点体验 5 色机身 & 动态主题色联动 · ${btn.dataset.name}`;
+      });
+    });
+
+    const syncThemeLabel = () => {
+      const dark = root.getAttribute('data-theme') === 'dark';
+      themeBtn.textContent = dark ? '浅色模式' : '深色模式';
+    };
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+      root.setAttribute('data-theme', 'dark');
+    }
+    syncThemeLabel();
+    themeBtn.addEventListener('click', () => {
+      root.setAttribute('data-theme', root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+      syncThemeLabel();
+    });
+  </script>
+</body>
+</html>
