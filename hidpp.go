@@ -111,6 +111,9 @@ type MouseStatus struct {
 	Name            string
 	Connection      string // e.g. "USB-C 有线" or "LIGHTSPEED 无线 (通道 1)"
 	Firmware        string
+	Bootloader      string
+	SerialNumber    string
+	UnitID          string
 	ProtocolVer     string
 	BatteryPercent  int  // -1 if unknown
 	ChargingState   byte // 0=discharging, 1=charging, 2=slow, 3=full
@@ -142,6 +145,9 @@ type MouseDevice struct {
 	name        string
 	connection  string
 	firmware    string
+	bootloader  string
+	serialNum   string
+	unitID      string
 	protoVer    string
 	features    map[uint16]FeatureEntry
 	featureList []FeatureEntry
@@ -337,7 +343,7 @@ func OpenG304X() (*MouseDevice, error) {
 			if md.name == "" {
 				md.name = info.Product
 			}
-			md.firmware = md.readFirmwareLocked()
+			md.readDeviceInfoLocked()
 			return md, nil
 		}
 		hd.Close()
@@ -389,24 +395,40 @@ func (m *MouseDevice) readDeviceNameLocked() string {
 	return strings.TrimRight(string(out), "\x00 ")
 }
 
-func (m *MouseDevice) readFirmwareLocked() string {
+func (m *MouseDevice) readDeviceInfoLocked() {
 	r, err := m.callFeatLocked(featDeviceFwVer, 0x00, nil, 600, 1)
 	if err != nil {
-		return ""
+		return
 	}
 	ecount := int(r[0])
+	// bytes 1..4 = 4-byte Unit ID
+	if r[1]|r[2]|r[3]|r[4] != 0 {
+		m.unitID = fmt.Sprintf("%02X%02X%02X%02X", r[1], r[2], r[3], r[4])
+	}
+	// Read firmware entities (0 = main app MPM, 1 = bootloader BL2)
 	for i := 0; i < ecount; i++ {
 		e, err := m.callFeatLocked(featDeviceFwVer, 0x10, []byte{byte(i)}, 600, 1)
 		if err != nil {
 			continue
 		}
-		// Prefer active main application firmware (type 0, active bit 1)
-		if e[0] == 0 {
-			prefix := strings.TrimRight(string(e[1:4]), "\x00 ")
-			return fmt.Sprintf("%s %02X.%02X.%04X", prefix, e[4], e[5], be16(e[6], e[7]))
+		prefix := strings.TrimRight(string(e[1:4]), "\x00 ")
+		ver := fmt.Sprintf("%s %02X.%02X.%04X", prefix, e[4], e[5], be16(e[6], e[7]))
+		if e[0] == 0 && m.firmware == "" {
+			m.firmware = ver
+		} else if e[0] == 1 && m.bootloader == "" {
+			m.bootloader = ver
 		}
 	}
-	return ""
+	// Function 2 (0x20) = getSerialNumber (12-byte ASCII, supported on 0x0003 v4+)
+	if sn, err := m.callFeatLocked(featDeviceFwVer, 0x20, nil, 600, 1); err == nil {
+		var clean []byte
+		for _, b := range sn[:12] {
+			if b >= 32 && b < 127 {
+				clean = append(clean, b)
+			}
+		}
+		m.serialNum = strings.TrimSpace(string(clean))
+	}
 }
 
 func (m *MouseDevice) readBatteryLocked(timeoutMs uint32, retries int) (int, byte) {
@@ -686,6 +708,9 @@ func (m *MouseDevice) ReadStatus() (MouseStatus, error) {
 		Name:           m.name,
 		Connection:     m.connection,
 		Firmware:       m.firmware,
+		Bootloader:     m.bootloader,
+		SerialNumber:   m.serialNum,
+		UnitID:         m.unitID,
 		ProtocolVer:    m.protoVer,
 		BatteryPercent: -1,
 		ActiveSlot:     -1,

@@ -140,6 +140,9 @@ type g304xApp struct {
 	deviceName     *ui.Signal[string]
 	connectionText *ui.Signal[string]
 	firmwareText   *ui.Signal[string]
+	bootloaderText *ui.Signal[string]
+	serialText     *ui.Signal[string]
+	unitIDText     *ui.Signal[string]
 	onboardMode    *ui.Signal[byte]
 	batteryPct     *ui.Signal[float64]
 	chargingState  *ui.Signal[byte]
@@ -167,10 +170,12 @@ type g304xApp struct {
 	autostart   *ui.Signal[bool]
 	lowBattWarn *ui.Signal[bool]
 
-	// Element refs
-	stageCanvas ui.Element
-	recorderBox ui.Element
-	lastStageR  ui.Rect
+	// Element refs & GPU animation state
+	stageCanvas   ui.Element
+	recorderBox   ui.Element
+	lastStageR    ui.Rect
+	saveAnimStart time.Time
+	saveAnimBtn   int
 }
 
 func themeModeToSeg(m string) int {
@@ -212,6 +217,9 @@ func newG304XApp() *g304xApp {
 		deviceName:     ui.NewSignal("G304 X LIGHTSPEED"),
 		connectionText: ui.NewSignal("等待连接"),
 		firmwareText:   ui.NewSignal("--"),
+		bootloaderText: ui.NewSignal(""),
+		serialText:     ui.NewSignal("--"),
+		unitIDText:     ui.NewSignal("--"),
 		onboardMode:    ui.NewSignal(byte(1)),
 		batteryPct:     ui.NewSignal(-1.0),
 		chargingState:  ui.NewSignal(byte(0)),
@@ -467,6 +475,13 @@ func (a *g304xApp) applyStatus(st MouseStatus) {
 	if st.Firmware != "" {
 		a.firmwareText.Set(st.Firmware)
 	}
+	a.bootloaderText.Set(st.Bootloader)
+	if st.SerialNumber != "" {
+		a.serialText.Set(st.SerialNumber)
+	}
+	if st.UnitID != "" {
+		a.unitIDText.Set(st.UnitID)
+	}
 	a.onboardMode.Set(st.OnboardMode)
 	a.batteryPct.Set(float64(st.BatteryPercent))
 	a.chargingState.Set(st.ChargingState)
@@ -599,6 +614,8 @@ func (a *g304xApp) writeProfileAsync() {
 		return
 	}
 	activeSlot := a.activeSlot.Peek()
+	editedBtn := a.selectedBtn.Peek()
+	wasDrawerOpen := a.inspectorOpen.Peek()
 	a.saving.Set(true)
 	go func() {
 		a.mu.Lock()
@@ -623,6 +640,12 @@ func (a *g304xApp) writeProfileAsync() {
 					a.applyStatus(st)
 				} else {
 					a.dirty.Set(false)
+				}
+				if wasDrawerOpen {
+					a.closeInspector()
+					a.saveAnimBtn = editedBtn
+					a.saveAnimStart = time.Now()
+					a.stageCanvas.Repaint()
 				}
 				a.toast("已写入板载内存", "配置已校验并生效", false)
 			}
@@ -910,6 +933,38 @@ func (a *g304xApp) view() {
 		want := segToThemeMode(idx)
 		if a.themeMode.Peek() != want {
 			a.themeMode.Set(want)
+		}
+	})
+	ui.Watch(a.recDialogOpen.Get, func(open bool, _ bool) {
+		if open {
+			StartKeyRecorderHook(
+				func(mods byte) {
+					a.post(func() {
+						if a.recDialogOpen.Peek() {
+							a.recPendingMods.Set(mods)
+						}
+					})
+				},
+				func(mods, hidCode byte) {
+					a.post(func() {
+						if !a.recDialogOpen.Peek() {
+							return
+						}
+						a.recPendingMods.Set(0)
+						a.recSteps.Update(func(cur []MacroStep) []MacroStep {
+							if len(cur) >= maxMacroSteps {
+								return cur
+							}
+							next := make([]MacroStep, len(cur)+1)
+							copy(next, cur)
+							next[len(cur)] = MacroStep{Mods: mods, Key: hidCode}
+							return next
+						})
+					})
+				},
+			)
+		} else {
+			StopKeyRecorderHook()
 		}
 	})
 
@@ -1266,10 +1321,13 @@ func (a *g304xApp) drawMouseStage(p *ui.Painter, r ui.Rect) {
 
 	open := a.inspectorOpen.Peek()
 	selIdx := a.selectedBtn.Peek()
+	now := p.Now()
+	nowSec := float64(now.UnixNano()) / 1e9
+	anyCustomized := false
 
 	// Draw leader lines & anchor dots (unselected first, active on top)
 	for pass := 0; pass < 2; pass++ {
-		for _, c := range mouseCallouts {
+		for idx, c := range mouseCallouts {
 			isSel := open && c.BtnIdx == selIdx
 			if (pass == 0 && isSel) || (pass == 1 && !isSel) {
 				continue
@@ -1287,11 +1345,19 @@ func (a *g304xApp) drawMouseStage(p *ui.Painter, r ui.Rect) {
 				elbowX = startX - 26
 			}
 
+			isCustom := a.btnSignals[c.BtnIdx].Peek() != DefaultButtonActions[c.BtnIdx]
+			if isCustom {
+				anyCustomized = true
+			}
+
 			lineColor := s.Palette.BorderStrong
 			lineW := float32(1.4)
 			if isSel {
 				lineColor = s.Palette.Accent
 				lineW = 2.4
+			} else if isCustom {
+				lineColor = s.Palette.Accent.Alpha(0.55)
+				lineW = 1.6
 			}
 
 			var path ui.Path
@@ -1303,14 +1369,89 @@ func (a *g304xApp) drawMouseStage(p *ui.Painter, r ui.Rect) {
 
 			// Anchor hotspot dot on mouse physical button
 			if isSel {
-				p.FillPath((&ui.Path{}).Circle(ax, ay, 9), s.Palette.Accent.Alpha(0.25))
+				p.FillPath((&ui.Path{}).Circle(ax, ay, 10), s.Palette.Accent.Alpha(0.25))
 				p.FillPath((&ui.Path{}).Circle(ax, ay, 6), s.Palette.Background)
+				p.FillPath((&ui.Path{}).Circle(ax, ay, 4.4), s.Palette.Accent)
+			} else if isCustom {
+				// Customized button: accent-colored dot + smooth breathing ring!
+				wave := 0.5 + 0.5*math.Sin(nowSec*2.8+float64(idx)*1.1)
+				ringR := float32(7.5 + wave*6.0)
+				ringAlpha := float32(0.42 - wave*0.30)
+				haloR := float32(7.0 + wave*3.0)
+				p.FillPath((&ui.Path{}).Circle(ax, ay, haloR), s.Palette.Accent.Alpha(0.18))
+				p.StrokePath((&ui.Path{}).Circle(ax, ay, ringR), 1.6, s.Palette.Accent.Alpha(ringAlpha))
+				p.FillPath((&ui.Path{}).Circle(ax, ay, 5.8), s.Palette.Background)
 				p.FillPath((&ui.Path{}).Circle(ax, ay, 4.2), s.Palette.Accent)
 			} else {
 				p.FillPath((&ui.Path{}).Circle(ax, ay, 6), s.Palette.Background)
 				p.FillPath((&ui.Path{}).Circle(ax, ay, 3.6), s.Palette.TextMuted.Alpha(0.85))
 			}
 		}
+	}
+
+	// Curve slide-down animation when config is written to onboard memory
+	animActive := false
+	if !a.saveAnimStart.IsZero() {
+		elapsed := time.Since(a.saveAnimStart).Seconds()
+		const totalDur = 0.72
+		if elapsed >= 0 && elapsed < totalDur {
+			animActive = true
+			// Find target button anchor
+			for _, c := range mouseCallouts {
+				if c.BtnIdx != a.saveAnimBtn {
+					continue
+				}
+				ax := imgRect.X + c.AnchorX*imgRect.W
+				ay := imgRect.Y + c.AnchorY*imgRect.H
+				// Start from right-top where the drawer's Save button was
+				sx := r.X + r.W - 56
+				sy := r.Y + 28
+				// Smooth cubic Bezier curving gently into the mouse button
+				cp1x := sx - (sx-ax)*0.22
+				cp1y := sy + (ay-sy)*0.65
+				cp2x := ax + (sx-ax)*0.30
+				cp2y := ay - 36
+
+				// Ribbon travels along curve (0..0.52s)
+				u := elapsed / 0.52
+				if u > 1 {
+					u = 1
+				}
+				ease := float32(1 - math.Pow(1-u, 3))
+				tail := ease - 0.38
+				if tail < 0 {
+					tail = 0
+				}
+				if u < 1 {
+					seg := (&ui.Path{}).MoveTo(sx, sy).CubeTo(cp1x, cp1y, cp2x, cp2y, ax, ay)
+					seg.Cap(ui.RoundCap).Trim(tail, ease)
+					p.StrokePath(seg, 6.0, s.Palette.Accent.Alpha(0.24))
+					seg2 := (&ui.Path{}).MoveTo(sx, sy).CubeTo(cp1x, cp1y, cp2x, cp2y, ax, ay)
+					seg2.Cap(ui.RoundCap).Trim(tail, ease)
+					p.StrokePath(seg2, 2.6, s.Palette.Accent)
+				}
+
+				// Impact ripple ring at destination (0.38s..0.72s)
+				if elapsed >= 0.36 {
+					rp := (elapsed - 0.36) / (totalDur - 0.36)
+					if rp > 1 {
+						rp = 1
+					}
+					rr := float32(6 + rp*22)
+					ra := float32(0.65 * (1 - rp))
+					p.StrokePath((&ui.Path{}).Circle(ax, ay, rr), 2.2, s.Palette.Accent.Alpha(ra))
+				}
+				break
+			}
+		} else if elapsed >= totalDur {
+			a.saveAnimStart = time.Time{}
+		}
+	}
+
+	if animActive {
+		p.AnimationFrame()
+	} else if anyCustomized && !p.ReduceMotion() {
+		p.AnimationFrameRate(30)
 	}
 }
 
@@ -1411,6 +1552,7 @@ func (a *g304xApp) renderInspectorDrawer() {
 				ui.Button("恢复默认").Style(s.FontSize(11), s.Padding(3, 8)).OnClick(func() {
 					idx := a.selectedBtn.Peek()
 					a.setButtonAction(idx, DefaultButtonActions[idx])
+					a.writeProfileAsync()
 				})
 			})
 		})
@@ -1481,32 +1623,9 @@ func (a *g304xApp) renderInspectorDrawer() {
 }
 
 func (a *g304xApp) handleRecordKeyEvent(ev ui.KeyEvent) bool {
-	if !a.recDialogOpen.Peek() || ev.Repeat {
-		return true
-	}
-	// Bare modifier press (Ctrl/Shift/Alt/Win): hold in recPendingMods until next key
-	if modBit := HidModifierFromCode(ev.Code); modBit != 0 {
-		a.recPendingMods.Update(func(m byte) byte { return m | modBit })
-		return true
-	}
-	// Regular or function key (1-9, A-Z, Enter, Esc, Tab, Space, Backspace, F1-F12, etc.):
-	// Append to recorded sequence so multi-key sequences like "1 2 3 4 5 6 Enter" are fully captured!
-	if hidCode, ok := KeyEventToHidCode(ev); ok {
-		mods := a.recPendingMods.Peek() | ModifiersToHidByte(ev.Mods)
-		a.recPendingMods.Set(0)
-		a.recSteps.Update(func(cur []MacroStep) []MacroStep {
-			if len(cur) >= maxMacroSteps {
-				return cur
-			}
-			next := make([]MacroStep, len(cur)+1)
-			copy(next, cur)
-			next[len(cur)] = MacroStep{Mods: mods, Key: hidCode}
-			return next
-		})
-		return true
-	}
-	// Consume all keys while recording so Enter/Space/Tab/Esc never trigger UI controls
-	return true
+	// Key capture is handled globally by WH_KEYBOARD_LL while recDialogOpen is true.
+	// Consume any residual UI key events so Enter/Space/Tab/Esc never trigger dialog controls.
+	return a.recDialogOpen.Peek()
 }
 
 func (a *g304xApp) renderRecorderDialog() {
@@ -1848,9 +1967,24 @@ func (a *g304xApp) renderPowerTab() {
 						ed := getMouseColorEdition(a.mouseColor.Get())
 						return fmt.Sprintf("G304 X LIGHTSPEED · %s (%s)", ed.Name, ed.PartNumber)
 					})
+					specRow("序列号", func() string {
+						sn := a.serialText.Get()
+						uid := a.unitIDText.Get()
+						if uid != "" && uid != "--" {
+							return fmt.Sprintf("%s  (Unit ID: %s)", sn, uid)
+						}
+						return sn
+					})
+					specRow("连接", func() string { return a.connectionText.Get() })
 					specRow("传感器", func() string { return "HERO 25K · 100–25,600 DPI · >400 IPS · >40G" })
 					specRow("机身", func() string { return "116.6 × 62.1 × 38.2 mm · 57 克 · PTFE 脚垫" })
-					specRow("固件", func() string { return a.firmwareText.Get() + " · HID++ 4.2" })
+					specRow("固件", func() string {
+						fw := a.firmwareText.Get()
+						if bl := a.bootloaderText.Get(); bl != "" {
+							return fmt.Sprintf("%s · 引导 %s · HID++ 4.2", fw, bl)
+						}
+						return fw + " · HID++ 4.2"
+					})
 				})
 			})
 
@@ -1977,6 +2111,7 @@ func runGUI(startInTray bool) {
 		}
 
 		mygo.App.OnWillQuit(func(*mygo.QuitEvent) {
+			StopKeyRecorderHook()
 			close(a.stopCh)
 			if a.tray != nil {
 				a.tray.Destroy()

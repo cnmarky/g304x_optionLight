@@ -8,7 +8,7 @@ import (
 	"syscall"
 )
 
-const appVersion = "1.0.0"
+const appVersion = "1.0.1"
 
 var (
 	procAttachConsole = modKernel32.NewProc("AttachConsole")
@@ -90,6 +90,9 @@ func cmdStatus() int {
 	}
 
 	fmt.Printf("设备      : %s  (%s)\n", st.Name, st.Connection)
+	if st.SerialNumber != "" {
+		fmt.Printf("序列号    : %s  (Unit ID: %s)\n", st.SerialNumber, st.UnitID)
+	}
 	fmt.Printf("固件版本  : %s  (HID++ %s)\n", st.Firmware, st.ProtocolVer)
 	fmt.Printf("电量      : %s\n", battStr)
 	fmt.Printf("当前 DPI  : %d%s\n", st.DPICurrent, slotStr)
