@@ -2,7 +2,9 @@
 
 专为 **Logitech G304 X LIGHTSPEED** 打造的轻量级原生 Windows 客户端，基于 [MyGo](https://github.com/egoist/mygo) GPU 原生 UI 框架开发，直接通过 **HID++ 4.2** 协议与鼠标硬件通信，**无需安装臃肿的 Logitech G HUB**。
 
-> 参考了 [OpenLogi](https://github.com/AprilNEA/OpenLogi) 的可视化按键引导线交互与 [g304ctl](https://github.com/account-2678/g304ctl) 的板载协议思路，全面适配 G304 X LIGHTSPEED 新一代硬件协议。
+> 项目主页：https://cnmarky.github.io/g304x_optionLight/ · 参考了 [OpenLogi](https://github.com/AprilNEA/OpenLogi) 的可视化按键引导线交互与 [g304ctl](https://github.com/account-2678/g304ctl) 的板载协议思路，全面适配 G304 X LIGHTSPEED 新一代硬件协议。
+
+![G304X OptionLight 深色模式主界面](docs/assets/screenshot-dark.png)
 
 ---
 
