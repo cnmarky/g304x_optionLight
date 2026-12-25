@@ -2,7 +2,7 @@
   "name": "G304X OptionLight",
   "slug": "G304X_optionLight",
   "identifier": "com.g304x.ctl",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "icon": "resources/icon.png",
   "main": "."
 }

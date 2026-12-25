@@ -8,7 +8,7 @@ import (
 	"syscall"
 )
 
-const appVersion = "1.0.1"
+const appVersion = "1.0.2"
 
 var (
 	procAttachConsole = modKernel32.NewProc("AttachConsole")

@@ -104,7 +104,7 @@ var mouseCallouts = []calloutDef{
 }
 
 const (
-	mouseImgAspect = 444.0 / 738.0
+	mouseImgAspect = 654.0 / 1086.0
 	cardWidthDIP   = 188.0
 	cardHeightDIP  = 60.0
 )
@@ -1294,21 +1294,25 @@ func (a *g304xApp) drawMouseStage(p *ui.Painter, r ui.Rect) {
 	cx := imgRect.X + imgRect.W/2
 	cy := imgRect.Y + imgRect.H/2
 
-	// Subtle radial studio glow behind mouse tinted with selected colorway
-	ed := getMouseColorEdition(a.mouseColor.Peek())
-	glowColor := s.Hex(ed.Hex).Alpha(0.16)
-	if ed.ID == "black" || ed.ID == "white" {
-		glowColor = s.Palette.Accent.Alpha(0.10)
+	// Silky-smooth Gaussian radial studio glow behind mouse (strictly inside square so zero clipping edges!)
+	isDark := p.Theme().Dark
+	peakAlpha := float32(0.30)
+	if isDark {
+		peakAlpha = 0.38
 	}
-	glowR := imgRect.H * 0.56
+	glowColor := s.Palette.Accent
+	glowR := imgRect.H * 0.72
 	p.FillRadialGradient(
 		ui.Rect{X: cx - glowR, Y: cy - glowR, W: glowR * 2, H: glowR * 2},
 		ui.RadialGradient{
 			Center: ui.Point{X: 0.5, Y: 0.5},
 			Radius: glowR,
 			Stops: []ui.GradientStop{
-				{Color: glowColor, At: 0},
-				{Color: s.Transparent, At: 1},
+				{Color: glowColor.Alpha(peakAlpha), At: 0.00},
+				{Color: glowColor.Alpha(peakAlpha * 0.68), At: 0.28},
+				{Color: glowColor.Alpha(peakAlpha * 0.30), At: 0.54},
+				{Color: glowColor.Alpha(peakAlpha * 0.08), At: 0.78},
+				{Color: s.Transparent, At: 1.00},
 			},
 		},
 		0,
